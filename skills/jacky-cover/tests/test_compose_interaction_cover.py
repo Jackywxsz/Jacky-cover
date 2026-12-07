@@ -163,6 +163,133 @@ class CoverTests(unittest.TestCase):
         self.assertEqual(info['bleed_sides'],['right'])
         self.assertEqual(info['placed_bbox_before_dissolve'][2],1080)
 
+    def test_landscape_formats_side_split_dark_and_swappable_sides(self):
+        split_2line = {
+            'badges': ['9个月 8.6万粉'],
+            'lines': [
+                {'text': '拆解Oil'},
+                {'text': '涨粉魔法', 'emphasis': '涨粉魔法'},
+            ],
+        }
+        split_3line = {
+            'badges': ['9个月 8.6万粉'],
+            'lines': [
+                {'text': '拆解Oil'},
+                {'text': '涨粉', 'emphasis': '涨粉'},
+                {'text': '魔法', 'emphasis': '魔法'},
+            ],
+        }
+        for fmt, size, text in [
+            ('16x9', (1920, 1080), split_2line),
+            ('4x3', (1440, 1080), split_2line),
+            ('4x3', (1440, 1080), split_3line),
+        ]:
+            im, report, layers = c.render(self.scene, text, fmt=fmt)
+            p, _ = c.profile(fmt=fmt)
+            self.assertEqual((im.size, report['format'], report['size']), (size, fmt, list(size)))
+            w, h = size
+            # Side dark gradient mask is active on the title side, transparent on the paper-blue hero side.
+            self.assertIsNotNone(report['side_gradient'])
+            self.assertGreater(layers['black-mask.png'].getpixel((10, h // 2))[3], 200)
+            self.assertEqual(layers['black-mask.png'].getpixel((w - 10, h // 2))[3], 0)
+            # Title stays inside left safe column with white + orange colors and zero foreground collision.
+            boxes = report['title_boxes']
+            self.assertEqual(len(boxes), len(text['lines']))
+            self.assertLessEqual(max(b[2] for b in boxes), round(w * p['title']['right']) + 6)
+            colors = {col for _, col in layers['text.png'].getcolors(1 << 24)}
+            self.assertIn((255, 255, 255, 255), colors)
+            self.assertIn((247, 147, 0, 255), colors)
+            self.assertEqual(len(report['badge_boxes']), 1)
+            # Foreground sits on the right with uncropped right margin >= 3% and bottom flush.
+            box = report['scene']['placed_bbox_before_dissolve']
+            self.assertGreaterEqual(box[0], round(w * p['scene_box'][0]))
+            self.assertLessEqual(box[2], round(w * p['scene_box'][2]))
+            self.assertEqual(box[3], h)
+
+        # Swapping title to the right side mirrors gradient and hero cleanly.
+        right_text = dict(split_2line, side='right')
+        im_r, rep_r, layers_r = c.render(self.scene, right_text, fmt='4x3')
+        self.assertEqual(rep_r['side'], 'right')
+        self.assertEqual(layers_r['black-mask.png'].getpixel((10, 540))[3], 0)
+        self.assertGreater(layers_r['black-mask.png'].getpixel((1430, 540))[3], 200)
+        self.assertLess(rep_r['scene']['placed_bbox_before_dissolve'][2], 1440 // 2 + 120)
+        self.assertGreater(rep_r['title_boxes'][0][0], 1440 // 2)
+
+    def test_landscape_16x9_supports_two_lines_and_multiline_note(self):
+        short = {'lines': [{'text': '拆解Oil'}, {'text': '涨粉魔法', 'emphasis': '涨粉魔法'}], 'note': {'text': '第一行\n第二行'}}
+        im, report, _ = c.render(self.scene, short, fmt='16x9')
+        self.assertEqual(len(report['title_boxes']), 2)
+        self.assertGreater(report['note']['bbox'][3] - report['note']['bbox'][1], 46 * 2)
+        with self.assertRaisesRegex(ValueError, 'Invalid note'):
+            c.render(self.scene, dict(short, note={'text': '空行\n \n第三行'}), fmt='16x9')
+
+    def test_sticker_edge_ignores_low_alpha_mist_and_landscape_rejects_bleed(self):
+        import subprocess, sys
+        # Semi-transparent mist (alpha=80) around solid core should NOT inflate white outline at threshold=160.
+        im = Image.new('RGBA', (300, 300), (0, 0, 0, 0))
+        d = ImageDraw.Draw(im)
+        d.rectangle((60, 60, 240, 240), fill=(255, 160, 0, 80))   # faint glow mist
+        d.rectangle((120, 120, 180, 180), fill=(20, 20, 20, 255)) # real solid core
+        src = self.root / 'mist.png'; im.save(src)
+        out = self.root / 'mist-edge.png'
+        r = subprocess.run([sys.executable, str(ROOT / 'scripts/sticker_edge.py'), str(src), str(out)], capture_output=True, text=True)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        with Image.open(out) as e:
+            # Far inside the alpha=80 mist band (well outside solid core + 14px border), white outline alpha should be 0.
+            self.assertEqual(e.getpixel((60 + 42, 60 + 42))[3], 80)
+
+        # Strict uncropped landscape rejects --bleed scenes.
+        cut = Image.new('RGBA', (400, 400))
+        ImageDraw.Draw(cut).rectangle((120, 60, 399, 399), fill=(20, 20, 20, 255))
+        csrc = self.root / 'cut_b.png'; cut.save(csrc)
+        cout = self.root / 'cut_b_edge.png'
+        subprocess.run([sys.executable, str(ROOT / 'scripts/sticker_edge.py'), str(csrc), str(cout), '--bleed', 'right'], check=True)
+        with self.assertRaisesRegex(ValueError, 'Uncropped scene required'):
+            c.render(cout, {'lines': [{'text': '拆解Oil'}, {'text': '涨粉魔法'}]}, fmt='16x9')
+
+    def test_storybook_mode_renders_all_formats_with_deep_gradient(self):
+        sb_spec = importlib.util.spec_from_file_location('sb', ROOT / 'scripts/compose_storybook_cover.py')
+        sb = importlib.util.module_from_spec(sb_spec); sb_spec.loader.exec_module(sb)
+        # 1) Opaque card tuck mode
+        art = self.root / 'art.png'
+        Image.new('RGB', (1200, 800), (42, 68, 66)).save(art)
+        cfg = {
+            'side': 'left',
+            'art_mode': 'tuck_card',
+            'art_scale': 0.66,
+            'account_name': 'Jacky无限生长',
+            'identity': 'AI博主 · 无限生长星球主理人',
+            'badges': ['实测精选'],
+            'lines': [{'text': '2026最常用'}, {'text': '10个AI神器', 'emphasis': '10个AI神器'}],
+        }
+        for fmt, expected_size in [('16x9', (1920, 1080)), ('4x3', (1440, 1080)), ('3x4', (1080, 1440))]:
+            im, rep = sb.render_storybook(art, cfg, fmt=fmt)
+            self.assertEqual(im.size, expected_size)
+            self.assertEqual(rep['mode'], 'storybook')
+            self.assertEqual(len(rep['title_boxes']), 2)
+            if fmt != '3x4':
+                self.assertLess(sum(im.getpixel((20, 540))) / 3, 40)
+
+        # 2) Native transparent RGBA R4/v5 watercolor anchor auto-detection + flexible ground color
+        real_anchor = ROOT / 'assets/storybook-refs/anchor-16-top10-skills.webp'
+        self.assertTrue(real_anchor.is_file())
+        cfg_t = {
+            'side': 'left',
+            'ground_color': 'ochre',
+            'badges': ['实测精选', '全程无广'],
+            'lines': [{'text': '2026最常用'}, {'text': '10个AI神器', 'emphasis': '10个AI神器'}],
+        }
+        im_t, rep_t = sb.render_storybook(real_anchor, cfg_t, fmt='16x9')
+        self.assertEqual(im_t.size, (1920, 1080))
+        self.assertEqual(rep_t['art_mode'], 'transparent')
+        self.assertEqual(rep_t['sky_rgb'], [117, 84, 41])
+        self.assertGreaterEqual(len(rep_t['art_transparency_metrics']['edges_with_transparency']), 3)
+        self.assertLessEqual(rep_t['art_transparency_metrics']['semi_transparent_ratio'], 0.12)
+    def test_unknown_format_rejected_and_portrait_is_default(self):
+        with self.assertRaises(ValueError):c.render(self.scene,self.text,fmt='9x16')
+        default,report,_=c.render(self.scene,self.text)
+        explicit,_,_=c.render(self.scene,self.text,fmt='3x4')
+        self.assertEqual((c.png(default),report['format'],default.size),(c.png(explicit),'3x4',(1080,1440)))
     def test_place_screen_fills_magenta_keeps_occluder(self):
         import subprocess,sys
         fg=Image.new('RGBA',(400,400))

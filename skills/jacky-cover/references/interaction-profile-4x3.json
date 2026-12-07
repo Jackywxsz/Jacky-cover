@@ -1,0 +1,86 @@
+{
+  "template_id": "jacky-paper-blue-landscape-4x3-v3",
+  "size": [
+    1440,
+    1080
+  ],
+  "background": {
+    "mode": "fixed_reference_plate",
+    "asset": "assets/covers/paper-blue-landscape-4x3-v1.png",
+    "sha256": "80d5f3e149038c05f8508487c440b4b48a078110681d8934b54fcd9368e4f873",
+    "description": "Fixed paper-blue 4:3 plate paired with smooth side dark gradient under title; 2 lines preferred, 3 lines supported when needed; mirrored automatically when title side is right"
+  },
+  "scene_box": [
+    0.45,
+    0.035,
+    0.968,
+    1.0
+  ],
+  "scene_align": "right",
+  "scene_valign": "bottom",
+  "scene_bottom_fade_px": 0,
+  "body_cut_anchor_y": 1.0,
+  "strict_uncropped": true,
+  "black_gradient": null,
+  "side_gradient": {
+    "color": "#0D1117",
+    "solid_to": 0.25,
+    "fade_end": 0.63,
+    "max_alpha": 0.95
+  },
+  "title": {
+    "layout": "side_split_dark",
+    "left": 0.044,
+    "right": 0.445,
+    "region_top": 0.06,
+    "top_pad": 0,
+    "bottom_margin": 0.06,
+    "valign": "center",
+    "max_auto_size": 240,
+    "min_size": 58,
+    "max_override_size": 250,
+    "line_sizes_default": [
+      128,
+      168
+    ],
+    "line_sizes_3line": [
+      126,
+      224,
+      224
+    ],
+    "line_gaps": [
+      26,
+      16
+    ],
+    "line_gap": 28,
+    "min_line_gap": 10,
+    "tracking": -4,
+    "stroke_width": 1,
+    "note_gap": 34,
+    "family": "Alibaba PuHuiTi",
+    "style": "Bold",
+    "filename": "Alibaba-PuHuiTi-Bold.ttf",
+    "text_color": "white",
+    "emphasis_color": "orange"
+  },
+  "badges": {
+    "font_size": 28,
+    "gap_to_title": 30,
+    "style": "dark_glass"
+  },
+  "note": {
+    "filename": "LXGWWenKai-Regular.ttf",
+    "family": "LXGW WenKai",
+    "style": "Regular",
+    "default_size": 40,
+    "max_size": 76,
+    "min_size": 24
+  },
+  "colors": {
+    "white": "#FFFFFF",
+    "orange": "#F79300",
+    "blue": "#072ECE",
+    "ink": "#1B1E24",
+    "sub": "#D7DCE5"
+  }
+}

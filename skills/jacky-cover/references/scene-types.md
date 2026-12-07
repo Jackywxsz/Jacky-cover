@@ -13,8 +13,8 @@
    - 前后对比：一边灰的、乱的、旧的，一边亮的、整齐的、做好的；
    - 大小反差：手掌上的微缩世界，或者一大堆活被小小的芽仔搞定；
    - 结果看得见：曲线冲高、清单打满勾、作品排成一面墙。
-3. **芽仔干最关键的那件事**：由它推、拉、举、搬、点亮、连接，动作幅度大、方向清楚；个头不要小到缩略图里认不出它和它在干嘛。Jacky 托着、端着、指着或展示它所在的物件。
-4. **少而清楚**：一个主物件，周围小元素不超过三组；只有关键那一步或结果用橙色，其余灰、白、浅色，视线自然落到重点上。面板类一律画成苹果风圆角窗口（红黄绿三点、3D 倾斜、干净 UI），不画灰色平板。
+3. **芽仔干最关键的那件事**：由它推、拉、举、搬、点亮、连接，动作幅度大、方向清楚；有芽仔时，**芽仔高度应占前景总高的 25%–30%**（缩略图里一眼看清它在干嘛，不做小挂件）。Jacky 用自然分享的兴奋神态互动，肢体克制不浮夸。
+4. **少而清楚（去通用图标堆砌）**：优先用一个具象大物件演出来（不要堆零碎齿轮、发光圆盘、杂散小图标）；只有关键那一步或结果用橙色，其余灰、白、浅色，视线自然落到重点上。面板类优先画成苹果风圆角窗口，不画灰色平板。
 5. **只写一个瞬间**：先一句事件，再写物件放在 Jacky 手托 / 手指的哪里、芽仔动作、物件上有什么、遮挡关系。Jacky 的身体照动作参考，不在提示词里重新描述他的站姿和手臂。不写坐标，不堆禁词。
 
 ## 风格库（给用户出方案时从这里选）
@@ -29,29 +29,36 @@
 | D 微观世界（托在掌上） | 一个小系统在运转、看清内部、一件事的全过程 | 单手平托低头看（K09 / K01），或另一手指着其中一处（K06） | 在掌上的场景里推进关键一步 |
 | E 桌面摆开 / 对比 | 工具盘点、A vs B | 双臂展开展示桌面（K20）、两边各一台电脑双手指（K23） | 在桌上的物件之间跑动、给胜出的那个插旗 |
 | F 对观众说话 | 观点、入门、"你该这样做" | 指向镜头（K26）、伸手邀请（K24）、托下巴思考（K16） | 站在他肩上或手边，举着关键的那个结果 |
+| G 具象单物强隐喻 | 增长机制、效率跃迁、工具底层逻辑 | 自然分享兴奋感微前倾、克制引导手势 | 大比例（25–30%）直接操作巨型拉杆/开关/核心单物，触发结果 |
+| H 真实弹窗/数据钩子 | 真实产品、收益/增长对比、网站实战 | 看镜头自然展示 | 配合 `place_screen.py` 正面平视真截图或清晰数据卡 |
+| I 左右冲突/对比 | 新旧对比、避坑、二选一 | 双手对称平托或避坑摆手 | 左右两态反差对比（灰乱旧 vs 亮爽新） |
 
 新构思时可以换的维度：主物件（设备、窗口、模型、机关、书/卷轴、地图、拼图、开关……）、Jacky 的参与方式（托、举、推、指、摆放、观察、拉开、按下）、机位（平视、俯视、近景手部、纵深）、比例（巨人看微缩、等大同框、物件冲向镜头）、芽仔的动作（推、拉、搬、连接、点亮、修理、指挥）。
 
 用户给了 logo、产品形象，作为 image 5、6 上传，写清“image 5 shown on …”，不用通用图标代替，不虚构功能和数字。
 
-**用户给了截图、要放在屏幕或面板上**：不让模型照着截图重画（会画错内容、溢出边框）。屏幕留成纯洋红，生成后用 `scripts/place_screen.py` 把真截图按透视贴进去。在提示词里这样写那块屏幕，截图不上传给模型：
+**用户给了截图、要放在屏幕或面板上**：不让模型照着截图重画（会画错内容、溢出边框）。屏幕留成纯洋红，生成后用 `scripts/place_screen.py` 把真截图贴进去。展示信息密度高的真实网站/工作台页面时，优先让窗口**正面平视、不倾斜**（`flat front-facing, parallel to the camera plane, zero perspective tilt`），并按面板实际宽高比把原截图裁成横版再 `--fit cover` 满铺；如果真实页面截图里本身已有芽仔，前景就不重复画 3D 芽仔。在提示词里这样写那块屏幕，截图不上传给模型：
 
 ```
-The screen of the [laptop / phone / window] is ONE flat solid pure magenta (#FF00FF) area with no reflection, glare, gradient, icon or UI on it; all four corners of the screen stay visible. Yazai may stand in front of a small part of the screen or point at it, but never covers a corner.
+The screen of the [laptop / phone / window] is ONE flat solid pure magenta (#FF00FF) rectangle, completely front-facing and parallel to the camera (no perspective tilt), with no reflection, glare, gradient, icon or UI on it; all four corners of the screen stay sharp and visible.
 ```
 
-芽仔和截图的互动写成它站在屏幕前、指着或推着屏幕上某个位置（如“指着屏幕右上部分”），不写截图里的具体文字。
+不要在画面周围加与主题无关的废纸团或带半透明动态拖尾/速度线的飞散物，避免 `sticker_edge.py` 按 alpha 阈值描出杂乱白边。
 
 ## 固定段（每次原文附在提示词末尾）
 
 ```
-Identity: images 1 and 2 are original photos of the SAME real man; keep his exact face shape, eyes, eyebrows, nose, lips, ears, short spiky black undercut hair, skin tone and age; no glasses. He wears a plain BLACK CREW-NECK SHORT-SLEEVE T-shirt. Natural, warm, approachable expression, not exaggerated. Photorealistic skin, both arms complete, five fingers per hand.
+Identity: images 1 and 2 are original photos of the SAME real man; keep his exact face shape, eyes, eyebrows, nose, lips, ears, short spiky black undercut hair, skin tone and age; no glasses. He wears a plain BLACK CREW-NECK SHORT-SLEEVE T-shirt. Genuine warm excited expression like sharing a cool discovery with a close friend (lively and authentic, restrained posture — NOT a stiff passport smile, NOT exaggerated or cartoonish). Photorealistic skin, both arms complete, five fingers per hand.
 Body (image 4): image 4 is this man's body for this picture. Keep his body exactly as in image 4 — same pose, same arm and hand positions, same body proportions, shoulder width and head-to-body ratio; do not slim, shrink, stretch or re-pose him. Objects described above go where his hands already hold or point. Ignore image 4's background and any props in it unless stated above; check his face against images 1 and 2.
-Yazai (image 3) is a small physical collectible figure (vinyl toy, about the height of a coffee mug unless stated) with exactly this design: big round white helmet, two green sprout leaves on top, featureless glossy black visor with ONE soft reflection on one side, gray round ear covers, red arm bands, white/blue/red chest buttons, short body, short legs, round boots. Only one Yazai; other small characters must look clearly different (e.g. small gray round robots).
-Look: photorealistic, cinematic soft studio key light, crisp detail; Yazai and props are real 3D physical objects with real shadows and reflections. Any screen or panel is a premium Apple-style window: rounded corners, a thin light frame, red/yellow/green traffic-light dots at top-left, clean minimal UI with soft depth, slightly tilted in 3D perspective — never a plain gray board. No readable words anywhere.
-Framing: SQUARE 1:1 image. The man is framed as in image 4 (cut at the waist by the bottom edge) and as large as possible: from just below the top margin down to the bottom edge, on the right part of the square. The metaphor scene with Yazai sits where his hands hold or point (usually the left and upper part), at least as large as his upper body. Keep a wide EMPTY transparent margin on the left, right and top (at least one tenth of the width): his head, shoulders, hands and every object stay well away from those edges.
-Cut-out: fully transparent background (real alpha) around the man and the objects; NO room, NO wall, NO desk surface, NO floor, NO backdrop, NO text, NO title, NO dark gradient. Only the man and the described objects exist.
+Yazai (image 3) is a large, unmistakable 3D physical collectible figure (vinyl toy, about 25%–30% of the total subject height unless stated) with exactly this design: big round white helmet, two green sprout leaves on top, featureless glossy black visor with ONE soft reflection on one side, gray round ear covers, red arm bands, white/blue/red chest buttons, short body, short legs, round boots. Only one Yazai; other small characters must look clearly different (e.g. small gray round robots).
+Look: photorealistic, cinematic soft studio key light, crisp detail, clean solid physical boundaries; Yazai and props are real 3D physical objects with real shadows and reflections (strictly NO semi-transparent glow halo, mist, motion blur, or speed lines). Any screen or panel is a premium Apple-style window: rounded corners, a thin light frame, red/yellow/green traffic-light dots at top-left, clean minimal UI — never a plain gray board. No readable words anywhere.
+Framing: 3:4 VERTICAL PORTRAIT transparent cutout (1024x1536), compact vertical-friendly cluster (man + Yazai + single metaphor object tightly grouped so the SAME cutout fits 3:4, 4:3, and 16:9 covers without shrinking). Cut cleanly at the waist by the bottom edge ONLY. Maintain at least 12% EMPTY transparent margin on the LEFT, RIGHT, and TOP edges so his head, BOTH shoulders, BOTH sleeves/arms, hands, Yazai, and every object NEVER touch or get clipped by any edge.
+Cut-out: fully transparent background (real alpha) around the man and the solid objects; NO room, NO wall, NO desk surface, NO floor, NO backdrop, NO text, NO title, NO dark gradient. Only the man and the described objects exist.
 ```
+
+## 三画幅共用说明（3:4 / 4:3 / 16:9）
+
+统一使用上述 **3:4 竖向紧凑零裁切透明图**（`1024×1536`），一图同时复用给 3:4 竖版、4:3 横版与 16:9 横版，**不再**为 4:3 另生 2:1 宽图；人物头、肩、手臂外轮廓严禁被左右边缘裁切。
 
 ## 示例（2026-11-07 测试通过的提示词，学具体程度，不照抄内容）
 

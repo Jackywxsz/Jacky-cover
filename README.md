@@ -1,63 +1,62 @@
 # Jacky Cover
 
-做 Jacky 视频封面的 Skill：Jacky 真人 + 芽仔 3D 手办演出这期主题的图解场景，透明抠图加白边贴到纸蓝底上，下方渐变黑蒙版 + 普惠体两行标题 + 霞鹜文楷小字，输出 3:4 竖图。
+做 Jacky 视频与图文封面的 Skill（v2.0），覆盖 **16:9 横版（YouTube / B站桌面 / 抖音横版）**、**4:3 卡片（B站 App 信息流）** 和 **3:4 竖版（小红书 / 视频号 / 抖音竖版）**。
 
-- **当前实现**：`skills/jacky-cover/`（`main` 分支即当前版本，2026-11-07 定稿）。
+- **当前实现**：`skills/jacky-cover/`（`main` 分支即当前版本，2026-12-07 升级至 v2.0）。
 - **入口**：[skills/jacky-cover/SKILL.md](skills/jacky-cover/SKILL.md)，只从这里加载规则。
-- **仓库是私有的**：含 Jacky 正脸原照和以他为原型生成的动作图，不改公开、不发 release；邀请外部协作者需本人同意。
+- **双路线架构**：
+  1. **默认主路线：温暖水彩小王子绘本风 + 圆形个人头像徽章**（`compose_storybook_cover.py`）——沿用个人站 R4/v5 透底温暖水彩绘本工艺，底色按主题灵活切换，标题锁死普惠体纯白 `#FFFFFF` + 品牌橙 `#F79300` 与深色同色系渐变蒙版，顶部带 Jacky 温和圆形头像与身份标签。
+  2. **可选路线：纸蓝真人 3D 贴纸风**（`compose_interaction_cover.py`）——适合需要真人半身出镜 + 大只芽仔场景的选题；横版 16:9 / 4:3 采用左右黑渐变分栏（`side_split_dark`，左右可互换），竖版 3:4 沿用经典纸蓝底 + 底部黑渐变；主动作库收口为 18 张纯空手动作（`K02–K33`，10 张旧道具动作已归档至 `assets/poses/legacy/`）。
+- **素材权限提示**：含 Jacky 正脸原照和以他为原型生成的动作图，请保持仓库私有、不对外发布 release；邀请外部协作者需本人同意。
 
 ## 一期封面怎么做
 
+### 1. 默认路线（温暖水彩小王子绘本风）
+
 ```
-选题 → 给 2–3 个风格方案并推荐一个 → 用户选定 → 写提示词 → 生成一张透明方图 → 加白边 → 合成草稿 → 定小字位置 → 合成成品 → 自检 → 用户验收
+选题 → 确定 1 句核心隐喻 + 3 个可画元素 → 写 R4/v5 透底水彩提示词 → zenmux_imagegen.py 生成 1024×1024 透明 PNG → compose_storybook_cover.py 合成 16:9 / 4:3 / 3:4 → 自检 → 用户验收
 ```
 
-1. **先对方案**：结合主题从风格库（微观世界、身后窗口、举设备、微缩片场……，见 `references/scene-types.md`）给 2–3 个方案，每个写清 Jacky 的动作（动作库编号）、芽仔在推进什么、观众看懂什么，并推荐一个。用户选定后才生图。
-2. **生图**：工具不限，只要能一次上传多张参考图。四张参考图按顺序一次传全：front / side 原照、芽仔锚点、选定的动作模板 `assets/poses/Kxx.png`（身体照它，脸以原照为准）；传不全就停下。只能出纯色底的工具，生成后抠成透明 PNG。脸不像只能整张重来，不贴脸、不换脸。本机有 `codex` CLI 时可用 `scripts/codex_imagegen.sh`。
-3. **合成**：`sticker_edge.py` 加白边并检查是否被裁切 → `compose_interaction_cover.py` 合成纸蓝底、蒙版、标题 → `note_space.py` 量小字空白。场景偏下时，小字放在左侧大约上 1/3 高度。
-4. **检查**：每期在 `experiments/covers/<日期>-<主题>/check.md` 里分开写自检和用户验收；用户认可前不当范例。
+详见 `skills/jacky-cover/SKILL.md` 第 1 节与 `skills/jacky-cover/references/storybook-guide.md`。
 
-完整步骤和命令都在 SKILL.md；所有命令在 `skills/jacky-cover/` 目录下运行。
+### 2. 可选路线（纸蓝真人 3D 贴纸风）
+
+```
+选题 → 从风格库给 2–3 个方案并推荐一个 → 用户选定 → 传 4 张参考图生成 3:4 透明前景（零裁切） → sticker_edge.py 加白边并检查零裁切 → compose_interaction_cover.py 合成 16:9 / 4:3 / 3:4 → 自检 → 用户验收
+```
+
+详见 `skills/jacky-cover/SKILL.md` 第 2 节与 `skills/jacky-cover/references/scene-types.md`。所有命令默认在 `skills/jacky-cover/` 目录下运行。
 
 ## 目录
 
 | 路径 | 内容 |
 |---|---|
 | `skills/jacky-cover/` | 当前 Skill：`SKILL.md`、脚本、测试、素材 |
-| `skills/jacky-cover/assets/` | front / side 原照、纸蓝底与蒙版模板、字体、K01–K08 动作参考 |
-| `skills/jacky-cover/references/` | `scene-types.md`（风格库 + 提示词固定段）、`pose-library.md`（动作库说明）、`composition.md`（可选暗调整图风）、`interaction-profile.json`（版式数值唯一来源）、`cover-log.md`（每期记录） |
+| `skills/jacky-cover/assets/` | front / side 原照、温和圆形头像 `avatar-storybook-calm.png`、绘本锚点图 `storybook-refs/`、纸蓝底与 v3 模板清单、字体、18 张纯空手动作 `poses/K02–K33` 及 `poses/legacy/` |
+| `skills/jacky-cover/references/` | `storybook-guide.md`（R4/v5 绘本生图指南）、`scene-types.md`（风格库）、`pose-library.md`（动作库说明）、`interaction-profile*.json`（3:4 / 16:9 / 4:3 版式参数）、`cover-log.md`（每期记录） |
+| `skills/jacky-cover/scripts/` | `zenmux_imagegen.py`（生图）、`compose_storybook_cover.py`（绘本封面合成）、`sticker_edge.py`（白边与零裁切检查）、`compose_interaction_cover.py`（纸蓝贴纸封面合成）、`note_space.py`（留白计算）、`pose_sheet.py`（动作表生成） |
 | `skills/jacky-illustration/` | 依赖：芽仔锚点图等，不覆盖 Cover 规则 |
-| `experiments/covers/` | 按当前流程实跑的每一期 |
-| `experiments/cover-paper3d/` | 定稿流程的验证测试 |
-| `experiments/` 其他、`research/`、`archive/` | 历史方案和旧 Skill 快照，只作证据，不加载、不执行 |
-| `tools/` | `verify_assets.py` 校验素材哈希 |
-| `ASSET_MANIFEST.json` | 全部图片、字体的 SHA256 清单；增删素材要同步 |
-| `HANDOFF.md` | 开发交接记录，第一节是当前状态 |
+| `experiments/`、`research/`、`archive/` | 历史方案与实跑记录，只作参考证据，不加载、不执行 |
 
 ## 安装与使用
 
-**本机**：把 Skill 目录软链进 Agent 的 skills 目录，不要复制，因为 SKILL.md 里用到 `../jacky-illustration` 和 `../../experiments` 这类相对路径：
+**本机**：把 `skills/jacky-cover` 软链进 Agent 的 skills 目录：
 
 ```sh
-ln -s <仓库路径>/skills/jacky-cover ~/.claude/skills/jacky-cover
+ln -s <仓库路径>/skills/jacky-cover ~/.agents/skills/jacky-cover
 ```
 
-**云端 Agent**（如 claude.ai/code）：在 GitHub 授权里勾选本仓库即可直接使用私有仓库，默认读 `main`。生图用云端 agent 自己的生图工具，按 SKILL.md 第 3 节的参考图要求上传。
-
-**依赖**：Python 3.10+ 和 Pillow（`requirements.txt`）。字体优先读 `~/Library/Fonts`，没有就用仓库自带的。
+**依赖**：Python 3.10+ 和 Pillow（`requirements.txt`）。字体优先读系统字体目录，未安装时自动回退到仓库自带字体。
 
 ## 校验与测试
 
-从仓库根目录运行：
+在 `skills/jacky-cover/` 目录下运行：
 
 ```sh
-python3 -m venv .venv
-.venv/bin/python -m pip install -r requirements.txt
-.venv/bin/python tools/verify_assets.py
-cd skills/jacky-cover && PYTHONDONTWRITEBYTECODE=1 ../../.venv/bin/python -m unittest discover -s tests -v
+PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s tests -v
 ```
 
-测试只证明脚本和素材正确，不能证明人物、画面和审美过关；这些靠每期的自检和用户验收。
+测试只证明脚本、防碰撞与零裁切校验正确，不能代替人物相似度、构图和审美验收。
 
 ## 素材
 

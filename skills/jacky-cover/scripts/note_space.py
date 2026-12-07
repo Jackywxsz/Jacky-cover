@@ -15,13 +15,14 @@ report = json.loads(Path(sys.argv[1]).read_text())
 fg = Image.open(Path(sys.argv[2]) / 'foreground.png').getchannel('A')
 text = sys.argv[3]
 size = int(sys.argv[4]) if len(sys.argv) > 4 else 52
-profile = json.loads((ROOT / 'references/interaction-profile.json').read_text())
+profile = compose.profile(fmt=report.get('format', '3x4'))[0]  # the report records which aspect ratio it is
 font = ImageFont.truetype(str(compose.font_file(profile['note'])), size)  # same lookup as the compositor
 w, h = report['size']
 x0 = min(b[0] for b in report['title_boxes'])
 title_top = report['title_boxes'][0][1]
-note_w = int(font.getlength(text)) + 10
-note_h = size + 12
+rows = text.replace('\\n', '\n').split('\n')  # a subtitle may span lines: pass "第一行\n第二行"
+note_w = int(max(font.getlength(r) for r in rows)) + 10
+note_h = round(len(rows) * size * 1.3) + 12
 band = fg.crop((x0, 0, min(w, x0 + note_w), title_top - 16))
 runs, start = [], None
 for y in range(band.height + 1):
