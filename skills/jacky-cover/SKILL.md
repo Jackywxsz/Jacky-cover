@@ -45,20 +45,21 @@ python3 scripts/zenmux_imagegen.py <项目>/art-raw-v1.png <项目>/prompt-art-v
 ```json
 {
   "side": "left",
-  "ground_color": "ochre",
+  "ground_color": "indigo",
   "account_name": "Jacky无限生长",
-  "verified_badge": "gold_v",
+  "identity": "科技自媒体",
+  "verified_badge": "gold_check",
   "lines": [
-    {"text": "实测2480次"},
-    {"text": "只留10个Skill", "emphasis": "只留10个Skill"}
+    {"text": "2026年度必用"},
+    {"text": "10大Skill", "emphasis": "10大Skill"}
   ]
 }
 ```
 
-- `ground_color`：支持预设名 `teal`（`#254B48`）/ `plum`（`#654359`）/ `ochre`（`#755429`）/ `indigo`（`#23375E`）/ `slate`（`#2B3A4A`），或任意十六进制色值（如 `"#3A4F41"`）。
+- `ground_color`：支持预设名 `indigo`（`#23375E`，冷暖对比强、与蓝渐变头像最协调）/ `teal`（`#254B48`，深青绿小王子夜空）/ `plum`（`#654359`）/ `slate`（`#2B3A4A`）/ `ochre`（`#755429`），或任意十六进制色值。**配色避坑**：因主标题锁死品牌橙 `#F79300`，优先选用深靛蓝、深青绿等冷调深底色拉开冷暖对比，避免使用橙棕色系底色与标题撞色。
 - `side`：横版标题位置，`"left"`（默认）或 `"right"`（一键左右互换）。
-- `art_mode`：留空时自动检测——透明 RGBA 绘本画自动走 `transparent`（自动清理 `alpha <= 12`、校验半透明占比 `<= 12%` 并精巧摆在右侧/下侧）；不透明整图自动走 `tuck_card` 柔边融进同色系天幕。
-- **顶部作者标识栏**：默认固定使用无外框蓝渐变圆形头像 `assets/avatar-storybook-calm.png`（仅保留内部蓝渐变圆，无额外圆环描边）+ `Jacky无限生长` + 金 V 标志（`verified_badge: "gold_v"`），默认不加下方身份副标与底部标签；横版偏上放置与主标题拉开呼吸感，主标题在画幅纵向相对居中；竖版 3:4 顶部居中放置。
+- `art_mode`：留空时自动检测——透明 RGBA 绘本画自动走 `transparent`（自动清理 `alpha <= 12`、校验半透明占比 `<= 12%` 并合理放大让芽仔与标题视线齐平）；不透明整图自动走 `tuck_card` 柔边融进同色系天幕。
+- **作者标识栏（视频号认证风格）**：默认固定使用无外框蓝渐变圆形头像 `assets/avatar-storybook-calm.png`（仅保留内部蓝渐变圆，无外圈描边）+ 两行文字：`Jacky无限生长` / `科技自媒体` + 微信视频号同款金色八角认证勾（`verified_badge: "gold_check"`）；默认不加底部胶囊标签。横版（16:9 / 4:3）自然贴合在居中主标题上方（留 `64–72px` 舒适间距，不顶贴画幅上沿）；竖版 3:4 放左侧留安全边距并与主标题左缘严格对齐。
 
 运行合成：
 

@@ -142,17 +142,17 @@ def build_backdrop(art_im: Image.Image, target_size, fmt: str, side: str, cfg: d
             px = (tw - nw) // 2
             py = round(th * 0.18)
         else:
-            default_w_share = 0.44 if fmt == '16x9' else 0.46
-            default_h_share = 0.72 if fmt == '16x9' else 0.64
+            default_w_share = 0.50 if fmt == '16x9' else 0.52
+            default_h_share = 0.86 if fmt == '16x9' else 0.78
             w_share = float(cfg.get('art_width_share', default_w_share))
             h_share = float(cfg.get('art_scale', default_h_share))
             scale = min((tw * w_share) / subj.width, (th * h_share) / subj.height)
             nw, nh = max(1, round(subj.width * scale)), max(1, round(subj.height * scale))
             resized = subj.resize((nw, nh), Image.Resampling.LANCZOS)
-            # Check if the original art ran off the bottom edge; if so, anchor flush to bottom, else leave clean margin
+            # Check if the original art ran off the bottom edge; if so, anchor flush to bottom, else center-lift slightly
             runs_off_bottom = bbox[3] >= cleaned.height - 4
-            pad_side = round(tw * 0.025)
-            pad_bottom = 0 if runs_off_bottom else round(th * 0.04)
+            pad_side = round(tw * 0.022)
+            pad_bottom = 0 if runs_off_bottom else round(th * 0.08)
             px = (tw - nw - pad_side) if side == 'left' else pad_side
             py = th - nh - pad_bottom
         canvas.alpha_composite(resized, (px, py))
@@ -268,52 +268,50 @@ def make_avatar_circle(avatar_path: Path, diameter=124):
     return badge, pad
 
 
-def make_gold_v_badge(size=36):
-    """Render a crisp 4x-supersampled golden verified 'V' (金V) badge."""
-    scale = 4
+def make_gold_check_badge(size=32):
+    """Render a crisp 6x-supersampled authentic WeChat Channels style 8-lobe golden verified checkmark badge."""
+    scale = 6
     S = size * scale
     im = Image.new('RGBA', (S, S), (0, 0, 0, 0))
     px = im.load()
     c = (S - 1) / 2.0
-    r = S * 0.48
-    # Metallic warm gold radial/diagonal gradient circle
+    R = S * 0.48
+
+    # Exact 8-lobe scalloped starburst seal matching WeChat Channels verified badge
+    # Peaks at 22.5 + k*45 deg (dips at 0, 45, 90... deg -> -cos(8*theta))
     for y in range(S):
         dy = y - c
         for x in range(S):
             dx = x - c
             dist = math.hypot(dx, dy)
-            if dist <= r:
-                # Diagonal shading from top-left bright gold to bottom-right deep amber-gold
-                t = max(0.0, min(1.0, ((dx + dy) / (2.0 * r) + 1.0) * 0.5))
-                cr = round(255 * (1 - t) + 232 * t)
-                cg = round(214 * (1 - t) + 130 * t)
-                cb = round(72 * (1 - t) + 8 * t)
-                # Subtle bright edge highlight on upper-left rim
-                if r - dist <= scale * 1.4 and (dx + dy) < 0:
-                    cr = min(255, cr + 14)
-                    cg = min(255, cg + 16)
-                    cb = min(255, cb + 36)
+            ang = math.atan2(dy, dx)
+            # Soft rounded 8-point rosette contour
+            r_bound = R * (0.885 - 0.115 * math.cos(8.0 * ang))
+            if dist <= r_bound:
+                t = max(0.0, min(1.0, (y / max(1, S - 1))))
+                cr = round(252 * (1 - t) + 244 * t)
+                cg = round(207 * (1 - t) + 185 * t)
+                cb = round(58 * (1 - t) + 24 * t)
                 px[x, y] = (cr, cg, cb, 255)
 
+    # Crisp white rounded checkmark inside
     d = ImageDraw.Draw(im)
-    # Crisp geometric white 'V' centered in the gold disc
-    cx, cy = S * 0.50, S * 0.52
-    top_y = S * 0.30
-    bot_y = S * 0.74
-    half_w = S * 0.255
-    stroke = S * 0.115
-    # Left and right arms of the V as a clean filled polygon
-    v_poly = [
-        (cx - half_w, top_y),
-        (cx - half_w + stroke, top_y),
-        (cx, bot_y - stroke * 1.35),
-        (cx + half_w - stroke, top_y),
-        (cx + half_w, top_y),
-        (cx + stroke * 0.48, bot_y),
-        (cx - stroke * 0.48, bot_y),
-    ]
-    d.polygon(v_poly, fill=(255, 255, 255, 255))
+    p1 = (S * 0.285, S * 0.505)
+    p2 = (S * 0.435, S * 0.655)
+    p3 = (S * 0.725, S * 0.365)
+    sw = max(2, round(S * 0.098))
+    d.line([p1, p2], fill=(255, 255, 255, 255), width=sw)
+    d.line([p2, p3], fill=(255, 255, 255, 255), width=sw)
+    rad = sw / 2.0
+    for pt in (p1, p2, p3):
+        d.ellipse((pt[0] - rad, pt[1] - rad, pt[0] + rad, pt[1] + rad), fill=(255, 255, 255, 255))
+
     return im.resize((size, size), Image.Resampling.LANCZOS)
+
+
+def make_gold_v_badge(size=36):
+    """Backwards-compatible alias that renders the authentic 8-lobe golden verified checkmark badge."""
+    return make_gold_check_badge(size=size)
 
 
 def make_side_dark_mask(size, side='left', solid_to=0.40, fade_end=0.72, max_alpha=0.96, color=(12, 14, 18)):
@@ -404,67 +402,55 @@ def render_storybook(art_path: Path, cfg: dict, fmt: str = '16x9', avatar_path: 
     comp = Image.alpha_composite(bg, mask)
 
     account_name = cfg.get('account_name', 'Jacky无限生长')
-    identity_line = cfg.get('identity', '')
-    verified_badge = cfg.get('verified_badge', 'gold_v')
+    identity_line = cfg.get('identity', '科技自媒体')
+    verified_badge = cfg.get('verified_badge', 'gold_check')
     badges = cfg.get('badges') or []
 
-    diam = 124 if fmt == '16x9' else (108 if fmt == '4x3' else 108)
+    diam = 128 if fmt == '16x9' else (112 if fmt == '4x3' else 108)
     badge_im, bpad = make_avatar_circle(avatar_path, diameter=diam)
 
     ink = Image.new('RGBA', (w, h), (0, 0, 0, 0))
     d = ImageDraw.Draw(ink)
     fp = FONT_PUHUI
 
-    def draw_creator_header(hx, hy, acc_size, v_size):
-        """Draw [circular avatar] + account_name (+ optional 金V badge), vertically centered."""
+    def draw_creator_header(hx, hy, acc_size, id_size, v_size):
+        """Draw WeChat-Channels-style [avatar] + Jacky无限生长 / 科技自媒体 [authentic gold check]."""
         comp.alpha_composite(badge_im, (hx - bpad, hy - bpad))
         ft_acc = ImageFont.truetype(str(fp), acc_size)
         acc_bb = d.textbbox((0, 0), account_name, font=ft_acc)
         acc_w = acc_bb[2] - acc_bb[0]
         acc_h = acc_bb[3] - acc_bb[1]
-        tx = hx + diam + round(diam * 0.16)
+        tx = hx + diam + round(diam * 0.19)
         cy = hy + diam / 2.0
+        has_badge = verified_badge in ('gold_check', 'gold_v')
 
         if identity_line:
-            ft_id = ImageFont.truetype(str(fp), round(acc_size * 0.64))
+            ft_id = ImageFont.truetype(str(fp), id_size)
             id_bb = d.textbbox((0, 0), identity_line, font=ft_id)
+            id_w = id_bb[2] - id_bb[0]
             id_h = id_bb[3] - id_bb[1]
-            row_gap = 10
-            top_text_y = round(cy - (acc_h + row_gap + id_h) / 2.0)
-            d.text((tx - acc_bb[0], top_text_y - acc_bb[1]), account_name, font=ft_acc, fill=(255, 255, 255, 248))
-            d.text((tx - id_bb[0], top_text_y + acc_h + row_gap - id_bb[1]), identity_line, font=ft_id, fill=(235, 224, 205, 220))
-            v_cy = top_text_y + acc_h / 2.0
+            row_gap = round(acc_size * 0.34)
+            total_text_h = acc_h + row_gap + id_h
+            top_y = round(cy - total_text_h / 2.0)
+            d.text((tx - acc_bb[0], top_y - acc_bb[1]), account_name, font=ft_acc, fill=(255, 255, 255, 250))
+            id_y = top_y + acc_h + row_gap
+            d.text((tx - id_bb[0], id_y - id_bb[1]), identity_line, font=ft_id, fill=(242, 238, 232, 215))
+            if has_badge:
+                v_im = make_gold_check_badge(size=v_size)
+                vx = tx + id_w + 10
+                vy = round(id_y + id_h / 2.0 - v_size / 2.0)
+                ink.alpha_composite(v_im, (vx, vy))
         else:
             ty = round(cy - acc_h / 2.0)
-            d.text((tx - acc_bb[0], ty - acc_bb[1]), account_name, font=ft_acc, fill=(255, 255, 255, 248))
-            v_cy = cy
-
-        total_w = (tx - hx) + acc_w
-        if verified_badge == 'gold_v':
-            v_im = make_gold_v_badge(size=v_size)
-            vx = tx + acc_w + 12
-            vy = round(v_cy - v_size / 2.0)
-            ink.alpha_composite(v_im, (vx, vy))
-            total_w = (vx - hx) + v_size
-        return total_w
-
-    def measure_creator_header_width(acc_size, v_size):
-        ft_acc = ImageFont.truetype(str(fp), acc_size)
-        acc_bb = d.textbbox((0, 0), account_name, font=ft_acc)
-        acc_w = acc_bb[2] - acc_bb[0]
-        tw = diam + round(diam * 0.16) + acc_w
-        if verified_badge == 'gold_v':
-            tw += 12 + v_size
-        return tw
+            d.text((tx - acc_bb[0], ty - acc_bb[1]), account_name, font=ft_acc, fill=(255, 255, 255, 250))
+            if has_badge:
+                v_im = make_gold_check_badge(size=v_size)
+                vx = tx + acc_w + 12
+                vy = round(cy - v_size / 2.0)
+                ink.alpha_composite(v_im, (vx, vy))
 
     if fmt == '3x4':
-        acc_sz, v_sz = 36, 32
-        hdr_w = measure_creator_header_width(acc_sz, v_sz)
-        hx = (w - hdr_w) // 2
-        hy = 66
-        draw_creator_header(hx, hy, acc_sz, v_sz)
-
-        max_w = round(w * 0.86)
+        max_w = round(w * 0.85)
         sz_caps = [152, 214] if len(lines) == 2 else [124, 178, 178]
         sizes = []
         for idx, line in enumerate(lines):
@@ -474,7 +460,11 @@ def render_storybook(art_path: Path, cfg: dict, fmt: str = '16x9', avatar_path: 
             sizes.append(sz)
         bbs = [measure_tracked(l['text'], ImageFont.truetype(str(fp), s), tracking=-4, stroke_width=1) for l, s in zip(lines, sizes)]
         block_w = max(b[2] - b[0] for b in bbs)
-        lx = (w - block_w) // 2
+        lx = max(72, (w - block_w) // 2)
+
+        # Left-aligned with title left edge + safe top/left margin
+        draw_creator_header(lx, 88, acc_size=38, id_size=26, v_size=29)
+
         gap = 26
         badge_h = (42 + 28) if badges else 0
         total_h = sum(b[3] - b[1] for b in bbs) + gap * (len(lines) - 1)
@@ -512,26 +502,20 @@ def render_storybook(art_path: Path, cfg: dict, fmt: str = '16x9', avatar_path: 
         badge_row_h = 46 if badges else 0
         gap_title_badges = 36 if badges else 0
         titles_h = sum(b[3] - b[1] for b in bbs) + gap * (len(lines) - 1)
-        block_w = max(b[2] - b[0] for b in bbs)
 
-        # Place creator header higher up so it doesn't interfere with the vertically-centered title
-        acc_sz = 38 if fmt == '16x9' else 34
-        v_sz = 34 if fmt == '16x9' else 30
-        header_y = 80 if fmt == '16x9' else 74
-        header_align = cfg.get('header_align', 'left')
-        if header_align == 'center':
-            hdr_w = measure_creator_header_width(acc_sz, v_sz)
-            header_x = col_left + max(0, (block_w - hdr_w) // 2)
-        else:
-            header_x = col_left
-        draw_creator_header(header_x, header_y, acc_sz, v_sz)
-
-        # Keep main title visually centered in the canvas, well separated from the top header
+        # Keep main title visually centered (~55% height); place creator header comfortably above it (not glued to top edge)
         total_title_block_h = titles_h + gap_title_badges + badge_row_h
-        desired_y = round(h * 0.54 - total_title_block_h / 2.0)
-        min_title_y = header_y + diam + (92 if fmt == '16x9' else 84)
+        gap_header_title = 72 if fmt == '16x9' else 64
+        desired_title_y = round(h * 0.55 - total_title_block_h / 2.0)
+        min_title_y = 76 + diam + gap_header_title
         max_title_y = h - 84 - total_title_block_h
-        y_cur = max(min_title_y, min(desired_y, max_title_y))
+        y_cur = max(min_title_y, min(desired_title_y, max_title_y))
+        header_y = max(76, y_cur - gap_header_title - diam)
+
+        acc_sz = 42 if fmt == '16x9' else 36
+        id_sz = 28 if fmt == '16x9' else 24
+        v_sz = 31 if fmt == '16x9' else 27
+        draw_creator_header(col_left, header_y, acc_sz, id_sz, v_sz)
 
         title_boxes = []
         for line, sz, bb in zip(lines, sizes, bbs):
