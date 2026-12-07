@@ -270,19 +270,22 @@ class CoverTests(unittest.TestCase):
             if fmt != '3x4':
                 self.assertLess(sum(im.getpixel((20, 540))) / 3, 40)
 
-        # 2) Native transparent RGBA R4/v5 watercolor anchor auto-detection + flexible ground color
+        # 2) Native transparent RGBA R4/v5 watercolor anchor auto-detection + flexible ground color + default gold_v header
         real_anchor = ROOT / 'assets/storybook-refs/anchor-16-top10-skills.webp'
         self.assertTrue(real_anchor.is_file())
         cfg_t = {
             'side': 'left',
             'ground_color': 'ochre',
-            'badges': ['实测精选', '全程无广'],
-            'lines': [{'text': '2026最常用'}, {'text': '10个AI神器', 'emphasis': '10个AI神器'}],
+            'lines': [{'text': '实测2480次'}, {'text': '只留10个Skill', 'emphasis': '只留10个Skill'}],
         }
         im_t, rep_t = sb.render_storybook(real_anchor, cfg_t, fmt='16x9')
         self.assertEqual(im_t.size, (1920, 1080))
         self.assertEqual(rep_t['art_mode'], 'transparent')
         self.assertEqual(rep_t['sky_rgb'], [117, 84, 41])
+        self.assertEqual(rep_t['identity'], '')
+        self.assertEqual(rep_t['verified_badge'], 'gold_v')
+        # Title vertically centered and clearly separated from top header (y0 >= 300 on 1080p)
+        self.assertGreaterEqual(rep_t['title_boxes'][0][1], 300)
         self.assertGreaterEqual(len(rep_t['art_transparency_metrics']['edges_with_transparency']), 3)
         self.assertLessEqual(rep_t['art_transparency_metrics']['semi_transparent_ratio'], 0.12)
     def test_unknown_format_rejected_and_portrait_is_default(self):

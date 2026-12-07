@@ -45,13 +45,12 @@ python3 scripts/zenmux_imagegen.py <项目>/art-raw-v1.png <项目>/prompt-art-v
 ```json
 {
   "side": "left",
-  "ground_color": "teal",
+  "ground_color": "ochre",
   "account_name": "Jacky无限生长",
-  "identity": "AI博主 · 无限生长星球主理人",
-  "badges": ["实测精选", "全程无广"],
+  "verified_badge": "gold_v",
   "lines": [
-    {"text": "2026最常用"},
-    {"text": "10个AI神器", "emphasis": "10个AI神器"}
+    {"text": "实测2480次"},
+    {"text": "只留10个Skill", "emphasis": "只留10个Skill"}
   ]
 }
 ```
@@ -59,7 +58,7 @@ python3 scripts/zenmux_imagegen.py <项目>/art-raw-v1.png <项目>/prompt-art-v
 - `ground_color`：支持预设名 `teal`（`#254B48`）/ `plum`（`#654359`）/ `ochre`（`#755429`）/ `indigo`（`#23375E`）/ `slate`（`#2B3A4A`），或任意十六进制色值（如 `"#3A4F41"`）。
 - `side`：横版标题位置，`"left"`（默认）或 `"right"`（一键左右互换）。
 - `art_mode`：留空时自动检测——透明 RGBA 绘本画自动走 `transparent`（自动清理 `alpha <= 12`、校验半透明占比 `<= 12%` 并精巧摆在右侧/下侧）；不透明整图自动走 `tuck_card` 柔边融进同色系天幕。
-- 默认固定温和个人圆窗：`assets/avatar-storybook-calm.png`（可通过 `--avatar` 替换）。
+- **顶部作者标识栏**：默认固定使用无外框蓝渐变圆形头像 `assets/avatar-storybook-calm.png`（仅保留内部蓝渐变圆，无额外圆环描边）+ `Jacky无限生长` + 金 V 标志（`verified_badge: "gold_v"`），默认不加下方身份副标与底部标签；横版偏上放置与主标题拉开呼吸感，主标题在画幅纵向相对居中；竖版 3:4 顶部居中放置。
 
 运行合成：
 

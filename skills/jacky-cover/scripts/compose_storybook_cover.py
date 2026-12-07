@@ -124,12 +124,23 @@ def build_backdrop(art_im: Image.Image, target_size, fmt: str, side: str, cfg: d
         subj = cleaned.crop(bbox)
         # Keep planet/Yazai compact as a refined side-accent metaphor (never competing with title!)
         if fmt == '3x4':
-            scale_pct = float(cfg.get('art_scale', 0.68))
-            scale = min((tw * 0.90) / subj.width, (th * scale_pct) / subj.height)
+            scale_pct = float(cfg.get('art_scale', 0.60))
+            scale = min((tw * 0.88) / subj.width, (th * scale_pct) / subj.height)
             nw, nh = max(1, round(subj.width * scale)), max(1, round(subj.height * scale))
             resized = subj.resize((nw, nh), Image.Resampling.LANCZOS)
+            # If the artwork was cut off at its bottom edge, feather the bottom 16% so no flat edge shows above title
+            if bbox[3] >= cleaned.height - 4:
+                a_ch = resized.getchannel('A')
+                a_px = a_ch.load()
+                fade_h = max(16, round(nh * 0.16))
+                for dy in range(fade_h):
+                    yy = nh - 1 - dy
+                    factor = (dy / fade_h) ** 1.4
+                    for xx in range(nw):
+                        a_px[xx, yy] = round(a_px[xx, yy] * factor)
+                resized.putalpha(a_ch)
             px = (tw - nw) // 2
-            py = round(th * 0.25)
+            py = round(th * 0.18)
         else:
             default_w_share = 0.44 if fmt == '16x9' else 0.46
             default_h_share = 0.72 if fmt == '16x9' else 0.64
@@ -208,61 +219,101 @@ def build_backdrop(art_im: Image.Image, target_size, fmt: str, side: str, cfg: d
     return resized.crop((x0, y0, x0 + tw, y0 + th)), sky_rgb, art_mode, art_metrics
 
 
-def make_avatar_circle(avatar_path: Path, diameter=196):
+def make_avatar_circle(avatar_path: Path, diameter=124):
+    """Render a clean borderless circular avatar (no outer cream ring or orbit) with subtle drop shadow."""
     raw = Image.open(avatar_path).convert('RGBA')
     bbox = raw.getchannel('A').getbbox()
     subj = raw.crop(bbox) if bbox else raw
     sw, sh = subj.size
-    side = min(sw, int(sh * 0.88))
-    x0 = (sw - side) // 2
-    crop = subj.crop((x0, 0, x0 + side, side))
+    # If already square (e.g. official pre-cropped blue-gradient circle), keep full frame so shoulder Yazai isn't cropped
+    if abs(sw - sh) <= max(4, round(max(sw, sh) * 0.04)):
+        crop = subj
+    else:
+        side = min(sw, sh)
+        x0 = (sw - side) // 2
+        y0 = max(0, (sh - side) // 4)
+        crop = subj.crop((x0, y0, x0 + side, y0 + side))
 
-    pad = 22
-    inner_d = diameter - 20
+    pad = 16
     S = diameter + pad * 2
     badge = Image.new('RGBA', (S, S), (0, 0, 0, 0))
     cc = S // 2
 
+    # Subtle soft drop shadow behind the circular blue-gradient avatar (no visible border ring)
     halo = Image.new('RGBA', (S, S), (0, 0, 0, 0))
     r_out = diameter // 2
-    ImageDraw.Draw(halo).ellipse((cc - r_out - 2, cc - r_out - 2, cc + r_out + 2, cc + r_out + 2), fill=(8, 10, 14, 195))
-    halo = halo.filter(ImageFilter.GaussianBlur(8))
+    ImageDraw.Draw(halo).ellipse(
+        (cc - r_out, cc - r_out + 2, cc + r_out, cc + r_out + 2),
+        fill=(4, 6, 10, 150),
+    )
+    halo = halo.filter(ImageFilter.GaussianBlur(7))
     badge = Image.alpha_composite(badge, halo)
 
-    inner_bg = Image.new('RGBA', (inner_d, inner_d), (245, 236, 218, 255))
-    px = inner_bg.load()
-    for y in range(inner_d):
-        t = y / max(1, inner_d - 1)
-        r = round(247 * (1 - t) + 232 * t)
-        g = round(240 * (1 - t) + 219 * t)
-        b = round(225 * (1 - t) + 198 * t)
-        for x in range(inner_d):
-            px[x, y] = (r, g, b, 255)
+    # 4x supersampled circular alpha mask for crisp anti-aliased edge
+    scale = 4
+    avatar_im = crop.resize((diameter, diameter), Image.Resampling.LANCZOS)
+    mask_hi = Image.new('L', (diameter * scale, diameter * scale), 0)
+    ImageDraw.Draw(mask_hi).ellipse((0, 0, diameter * scale - 1, diameter * scale - 1), fill=255)
+    mask = mask_hi.resize((diameter, diameter), Image.Resampling.LANCZOS)
+    # Preserve existing transparency inside circle if any
+    existing_a = avatar_im.getchannel('A')
+    final_a = Image.new('L', (diameter, diameter))
+    ea_px, mk_px, fa_px = existing_a.load(), mask.load(), final_a.load()
+    for y in range(diameter):
+        for x in range(diameter):
+            fa_px[x, y] = (ea_px[x, y] * mk_px[x, y]) // 255
+    avatar_im.putalpha(final_a)
 
-    p_sz = round(inner_d * 0.94)
-    p_im = crop.resize((p_sz, p_sz), Image.Resampling.LANCZOS)
-    inner_bg.alpha_composite(p_im, ((inner_d - p_sz) // 2, inner_d - p_sz + round(inner_d * 0.04)))
-
-    mask = Image.new('L', (inner_d, inner_d), 0)
-    ImageDraw.Draw(mask).ellipse((0, 0, inner_d - 1, inner_d - 1), fill=255)
-    inner_bg.putalpha(mask)
-
-    r_in = inner_d // 2
-    badge.alpha_composite(inner_bg, (cc - r_in, cc - r_in))
-
-    bd = ImageDraw.Draw(badge)
-    bd.ellipse((cc - r_in - 4, cc - r_in - 4, cc + r_in + 4, cc + r_in + 4), outline=(245, 236, 217, 248), width=4)
-    r_orb = r_in + 12
-    for deg in range(0, 360, 14):
-        bd.arc((cc - r_orb, cc - r_orb, cc + r_orb, cc + r_orb), start=deg, end=deg + 8, fill=(247, 165, 52, 210), width=2)
-    ang = math.radians(-38)
-    sx, sy = round(cc + r_orb * math.cos(ang)), round(cc + r_orb * math.sin(ang))
-    sr = 8
-    bd.polygon([
-        (sx, sy - sr), (sx + 3, sy - 3), (sx + sr, sy), (sx + 3, sy + 3),
-        (sx, sy + sr), (sx - 3, sy + 3), (sx - sr, sy), (sx - 3, sy - 3),
-    ], fill=(247, 165, 52, 255))
+    badge.alpha_composite(avatar_im, (cc - r_out, cc - r_out))
     return badge, pad
+
+
+def make_gold_v_badge(size=36):
+    """Render a crisp 4x-supersampled golden verified 'V' (金V) badge."""
+    scale = 4
+    S = size * scale
+    im = Image.new('RGBA', (S, S), (0, 0, 0, 0))
+    px = im.load()
+    c = (S - 1) / 2.0
+    r = S * 0.48
+    # Metallic warm gold radial/diagonal gradient circle
+    for y in range(S):
+        dy = y - c
+        for x in range(S):
+            dx = x - c
+            dist = math.hypot(dx, dy)
+            if dist <= r:
+                # Diagonal shading from top-left bright gold to bottom-right deep amber-gold
+                t = max(0.0, min(1.0, ((dx + dy) / (2.0 * r) + 1.0) * 0.5))
+                cr = round(255 * (1 - t) + 232 * t)
+                cg = round(214 * (1 - t) + 130 * t)
+                cb = round(72 * (1 - t) + 8 * t)
+                # Subtle bright edge highlight on upper-left rim
+                if r - dist <= scale * 1.4 and (dx + dy) < 0:
+                    cr = min(255, cr + 14)
+                    cg = min(255, cg + 16)
+                    cb = min(255, cb + 36)
+                px[x, y] = (cr, cg, cb, 255)
+
+    d = ImageDraw.Draw(im)
+    # Crisp geometric white 'V' centered in the gold disc
+    cx, cy = S * 0.50, S * 0.52
+    top_y = S * 0.30
+    bot_y = S * 0.74
+    half_w = S * 0.255
+    stroke = S * 0.115
+    # Left and right arms of the V as a clean filled polygon
+    v_poly = [
+        (cx - half_w, top_y),
+        (cx - half_w + stroke, top_y),
+        (cx, bot_y - stroke * 1.35),
+        (cx + half_w - stroke, top_y),
+        (cx + half_w, top_y),
+        (cx + stroke * 0.48, bot_y),
+        (cx - stroke * 0.48, bot_y),
+    ]
+    d.polygon(v_poly, fill=(255, 255, 255, 255))
+    return im.resize((size, size), Image.Resampling.LANCZOS)
 
 
 def make_side_dark_mask(size, side='left', solid_to=0.40, fade_end=0.72, max_alpha=0.96, color=(12, 14, 18)):
@@ -345,7 +396,7 @@ def render_storybook(art_path: Path, cfg: dict, fmt: str = '16x9', avatar_path: 
     deep_rgb = deep_tint_from_sky(sky_rgb)
 
     if fmt == '3x4':
-        mask = make_bottom_dark_mask((w, h), start_y=0.44, end_y=0.84, max_alpha=0.96, color=deep_rgb)
+        mask = make_bottom_dark_mask((w, h), start_y=0.50, end_y=0.84, max_alpha=0.96, color=deep_rgb)
     else:
         solid_to = 0.40 if fmt == '16x9' else 0.42
         fade_end = 0.72
@@ -353,23 +404,65 @@ def render_storybook(art_path: Path, cfg: dict, fmt: str = '16x9', avatar_path: 
     comp = Image.alpha_composite(bg, mask)
 
     account_name = cfg.get('account_name', 'Jacky无限生长')
-    identity_line = cfg.get('identity', 'AI博主 · 无限生长星球主理人')
+    identity_line = cfg.get('identity', '')
+    verified_badge = cfg.get('verified_badge', 'gold_v')
     badges = cfg.get('badges') or []
 
-    diam = 198 if fmt == '16x9' else (172 if fmt == '4x3' else 184)
+    diam = 124 if fmt == '16x9' else (108 if fmt == '4x3' else 108)
     badge_im, bpad = make_avatar_circle(avatar_path, diameter=diam)
 
     ink = Image.new('RGBA', (w, h), (0, 0, 0, 0))
     d = ImageDraw.Draw(ink)
     fp = FONT_PUHUI
 
+    def draw_creator_header(hx, hy, acc_size, v_size):
+        """Draw [circular avatar] + account_name (+ optional 金V badge), vertically centered."""
+        comp.alpha_composite(badge_im, (hx - bpad, hy - bpad))
+        ft_acc = ImageFont.truetype(str(fp), acc_size)
+        acc_bb = d.textbbox((0, 0), account_name, font=ft_acc)
+        acc_w = acc_bb[2] - acc_bb[0]
+        acc_h = acc_bb[3] - acc_bb[1]
+        tx = hx + diam + round(diam * 0.16)
+        cy = hy + diam / 2.0
+
+        if identity_line:
+            ft_id = ImageFont.truetype(str(fp), round(acc_size * 0.64))
+            id_bb = d.textbbox((0, 0), identity_line, font=ft_id)
+            id_h = id_bb[3] - id_bb[1]
+            row_gap = 10
+            top_text_y = round(cy - (acc_h + row_gap + id_h) / 2.0)
+            d.text((tx - acc_bb[0], top_text_y - acc_bb[1]), account_name, font=ft_acc, fill=(255, 255, 255, 248))
+            d.text((tx - id_bb[0], top_text_y + acc_h + row_gap - id_bb[1]), identity_line, font=ft_id, fill=(235, 224, 205, 220))
+            v_cy = top_text_y + acc_h / 2.0
+        else:
+            ty = round(cy - acc_h / 2.0)
+            d.text((tx - acc_bb[0], ty - acc_bb[1]), account_name, font=ft_acc, fill=(255, 255, 255, 248))
+            v_cy = cy
+
+        total_w = (tx - hx) + acc_w
+        if verified_badge == 'gold_v':
+            v_im = make_gold_v_badge(size=v_size)
+            vx = tx + acc_w + 12
+            vy = round(v_cy - v_size / 2.0)
+            ink.alpha_composite(v_im, (vx, vy))
+            total_w = (vx - hx) + v_size
+        return total_w
+
+    def measure_creator_header_width(acc_size, v_size):
+        ft_acc = ImageFont.truetype(str(fp), acc_size)
+        acc_bb = d.textbbox((0, 0), account_name, font=ft_acc)
+        acc_w = acc_bb[2] - acc_bb[0]
+        tw = diam + round(diam * 0.16) + acc_w
+        if verified_badge == 'gold_v':
+            tw += 12 + v_size
+        return tw
+
     if fmt == '3x4':
-        ax, ay = 64, 58
-        comp.alpha_composite(badge_im, (ax - bpad, ay - bpad))
-        d.text((ax + diam + 20, ay + 36), account_name, font=ImageFont.truetype(str(fp), 40), fill=(255, 255, 255, 250))
-        d.text((ax + diam + 20, ay + 90), identity_line, font=ImageFont.truetype(str(fp), 26), fill=(235, 224, 205, 225))
-        if badges:
-            draw_pills(d, ax + diam + 20, ay + 132, badges[:2], fp, font_size=24)
+        acc_sz, v_sz = 36, 32
+        hdr_w = measure_creator_header_width(acc_sz, v_sz)
+        hx = (w - hdr_w) // 2
+        hy = 66
+        draw_creator_header(hx, hy, acc_sz, v_sz)
 
         max_w = round(w * 0.86)
         sz_caps = [152, 214] if len(lines) == 2 else [124, 178, 178]
@@ -383,8 +476,9 @@ def render_storybook(art_path: Path, cfg: dict, fmt: str = '16x9', avatar_path: 
         block_w = max(b[2] - b[0] for b in bbs)
         lx = (w - block_w) // 2
         gap = 26
+        badge_h = (42 + 28) if badges else 0
         total_h = sum(b[3] - b[1] for b in bbs) + gap * (len(lines) - 1)
-        y_cur = h - 92 - total_h
+        y_cur = h - 96 - badge_h - total_h
         title_boxes = []
         for line, sz, bb in zip(lines, sizes, bbs):
             ft = ImageFont.truetype(str(fp), sz)
@@ -401,6 +495,8 @@ def render_storybook(art_path: Path, cfg: dict, fmt: str = '16x9', avatar_path: 
                 draw_tracked(d, (cur_x, y_cur - bb[1]), line['text'], ft, (255, 255, 255, 255), tracking=-4, stroke_width=1)
             title_boxes.append([lx, y_cur, lx + (bb[2] - bb[0]), y_cur + lh])
             y_cur += lh + gap
+        if badges:
+            draw_pills(d, lx, y_cur - gap + 28, badges[:2], fp, font_size=24)
     else:
         col_left = round(w * (0.048 if side == 'left' else 0.44))
         col_w = round(w * (0.53 if fmt == '16x9' else 0.54))
@@ -414,20 +510,29 @@ def render_storybook(art_path: Path, cfg: dict, fmt: str = '16x9', avatar_path: 
         bbs = [measure_tracked(l['text'], ImageFont.truetype(str(fp), s), tracking=-4, stroke_width=1) for l, s in zip(lines, sizes)]
         gap = 30 if fmt == '16x9' else 24
         badge_row_h = 46 if badges else 0
-        gap_id_title = 56 if fmt == '16x9' else 48
-        gap_title_badges = 38 if badges else 0
+        gap_title_badges = 36 if badges else 0
         titles_h = sum(b[3] - b[1] for b in bbs) + gap * (len(lines) - 1)
-        stack_h = diam + gap_id_title + titles_h + gap_title_badges + badge_row_h
-        start_y = max(72, (h - stack_h) // 2 - 8)
+        block_w = max(b[2] - b[0] for b in bbs)
 
-        comp.alpha_composite(badge_im, (col_left - bpad, start_y - bpad))
-        ft_acc = ImageFont.truetype(str(fp), 42 if fmt == '16x9' else 36)
-        ft_id = ImageFont.truetype(str(fp), 28 if fmt == '16x9' else 24)
-        tx_id = col_left + diam + 22
-        d.text((tx_id, start_y + round(diam * 0.22)), account_name, font=ft_acc, fill=(255, 255, 255, 252))
-        d.text((tx_id, start_y + round(diam * 0.56)), identity_line, font=ft_id, fill=(235, 224, 205, 225))
+        # Place creator header higher up so it doesn't interfere with the vertically-centered title
+        acc_sz = 38 if fmt == '16x9' else 34
+        v_sz = 34 if fmt == '16x9' else 30
+        header_y = 80 if fmt == '16x9' else 74
+        header_align = cfg.get('header_align', 'left')
+        if header_align == 'center':
+            hdr_w = measure_creator_header_width(acc_sz, v_sz)
+            header_x = col_left + max(0, (block_w - hdr_w) // 2)
+        else:
+            header_x = col_left
+        draw_creator_header(header_x, header_y, acc_sz, v_sz)
 
-        y_cur = start_y + diam + gap_id_title
+        # Keep main title visually centered in the canvas, well separated from the top header
+        total_title_block_h = titles_h + gap_title_badges + badge_row_h
+        desired_y = round(h * 0.54 - total_title_block_h / 2.0)
+        min_title_y = header_y + diam + (92 if fmt == '16x9' else 84)
+        max_title_y = h - 84 - total_title_block_h
+        y_cur = max(min_title_y, min(desired_y, max_title_y))
+
         title_boxes = []
         for line, sz, bb in zip(lines, sizes, bbs):
             ft = ImageFont.truetype(str(fp), sz)
@@ -462,6 +567,7 @@ def render_storybook(art_path: Path, cfg: dict, fmt: str = '16x9', avatar_path: 
         'art_transparency_metrics': art_metrics,
         'account_name': account_name,
         'identity': identity_line,
+        'verified_badge': verified_badge,
         'title_font_sizes': sizes,
         'title_boxes': title_boxes,
     }
