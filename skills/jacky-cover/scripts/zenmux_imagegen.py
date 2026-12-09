@@ -51,12 +51,13 @@ def main() -> None:
         if not ref.is_file():
             sys.exit(f"参考图不存在：{ref}")
     key = api_key()
+    background = os.environ.get("ZENMUX_IMAGE_BACKGROUND", "transparent").strip() or "transparent"
     fields = {
         "model": os.environ.get("ZENMUX_IMAGE_MODEL", "openai/gpt-image-2.6-sunburst"),
         "prompt": prompt_file.read_text(),
         "size": os.environ.get("ZENMUX_IMAGE_SIZE", "1536x1536"),
         "quality": os.environ.get("ZENMUX_IMAGE_QUALITY", "high"),
-        "background": "transparent",
+        "background": background,
         "output_format": "png",
         "input_fidelity": "high",
         "n": "1",
@@ -96,8 +97,8 @@ def main() -> None:
     alpha = im.getchannel("A").getextrema() if "A" in im.getbands() else None
     print(f"OK {out} {im.size} {im.mode} alpha={alpha} model={fields['model']}")
     print("usage:", json.dumps(data.get("usage"), ensure_ascii=False))
-    if not alpha or alpha[0] > 0:
-        print("WARN 输出没有透明区域：需要按 SKILL.md 第 3 节用纯色底 + 抠图", file=sys.stderr)
+    if background == "transparent" and (not alpha or alpha[0] > 0):
+        print("WARN 输出没有透明区域：需要按 SKILL.md 用纯色底 + 抠图", file=sys.stderr)
 
 
 if __name__ == "__main__":
